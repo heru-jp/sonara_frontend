@@ -1,0 +1,8 @@
+streamlit>=1.42,<2
+plotly>=5
+numpy
+scipy
+soundfile
+torch
+asteroid
+faster-whisper>=1.1,<2

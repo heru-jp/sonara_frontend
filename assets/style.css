@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root { --ink: #F1F5F9; --muted: #A1A8BA; --indigo: #818CF8; --mint: #2DD4BF; }
+[data-testid="stDeployButton"], .stDeployButton { display:none !important; }
+[data-testid="stHeader"] { background:transparent; }
+.block-container { max-width:1100px; padding-top:4.5rem !important; padding-bottom:3rem; }
+[data-testid="stSidebar"] { border-right:1px solid #33394B; }
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] { padding-top:1.5rem; }
+[data-testid="stAppViewContainer"], [data-testid="stSidebar"], [data-testid="stMarkdownContainer"] p, button, input, textarea {font-family:'DM Sans', 'Avenir Next', system-ui, sans-serif;}
+h1,h2,h3,h4,.sonara-brand,.sonara-heading {font-family:'Space Grotesk','Avenir Next',system-ui,sans-serif !important; letter-spacing:-.035em;}
+.sonara-brand {display:flex;align-items:center;gap:10px;font-size:2rem;font-weight:700;line-height:1.2;letter-spacing:-.055em;}
+.sonara-brand svg {flex-shrink:0;}
+.sonara-heading {font-size:clamp(2.3rem,4.8vw,3.2rem);font-weight:600;line-height:1.15;margin:0 0 .45rem;}
+.sonara-subtitle {font-size:1rem;color:var(--muted);margin:0 0 1.5rem;}
+[data-testid="stFileUploaderDropzone"] {border:1px dashed #515C7D;border-radius:10px;background:#1A1E2B;padding:1.15rem;}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color:#33394B;border-radius:12px;}
+.stButton button[kind="primary"] {background:#6366F1;color:white;border:1px solid #6366F1;min-height:46px;border-radius:8px;font-weight:600;}
+.stButton button[kind="primary"]:not(:disabled):hover {background:#7478F5;border-color:#7478F5;color:white;}
+.stButton button[kind="primary"]:disabled {opacity:.5;}
+.stDownloadButton button {border:1px solid #414B63;border-radius:8px;}
+[data-testid="stSidebar"] .stRadio label {padding:.35rem .2rem;}
+.sonara-track {display:flex;align-items:center;gap:9px;font-weight:600;margin:.15rem 0 .5rem;}
+.sonara-dot {width:8px;height:8px;display:inline-block;border-radius:50%;flex-shrink:0;}
+.sonara-segment {padding:.75rem 0;border-bottom:1px solid #33394B;}
+.sonara-segment-meta {display:flex;align-items:center;justify-content:space-between;font-size:.82rem;font-weight:600;margin-bottom:.4rem;}
+.sonara-time {color:#94A3B8;font-variant-numeric:tabular-nums;}
+.sonara-segment-text {line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
