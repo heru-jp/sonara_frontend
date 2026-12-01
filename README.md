@@ -1,36 +1,26 @@
-# Sonara — Midnight Studio
+# Sonara — Midnight Studio (Slim cloud frontend)
 
-Streamlit workspace for two-speaker separation and optional local transcription.
+Original Midnight Studio styling, navigation, audio playback, waveforms and transcript workspace. Speaker separation runs exclusively in the deployed Cloud Run API. The frontend sends the original file and uses the two returned audio files without resampling, normalization or re-encoding. Only waveform display, full-length native-file playback and optional WAV/FLAC conversion are handled locally. Faster-Whisper remains on the Streamlit host (CPU int8), because no cloud transcription endpoint is configured.
 
-## Add to the existing Sonara repository
+## Start
 
-Copy app.py, studio.py, audio_engine.py, transcription_engine.py, views/, assets/ and .streamlit/config.toml into the repository root. Keep your existing pyproject.toml and uv.lock. Do not replace your model folder or existing Git configuration.
-
-```bash
-uv add 'streamlit>=1.42,<2' plotly 'faster-whisper>=1.1,<2'
-```
-
-The existing inference dependencies are torch, asteroid, numpy, scipy and soundfile. Install any missing ones via `uv add`. For a standalone environment, Python 3.11 is a reasonable starting point: `uv venv --python 3.11`, then `uv pip install -r requirements.txt`, then `uv run --no-project streamlit run app.py`.
-
-Place your trusted trained state_dict at `models/sonara_dprnn_best.pth`, or specify a different name:
+Copy these files into the frontend repository, keeping `.git/` and backing up any local changes. Keep your existing `.env` if it contains credentials. The supplied `.env.example` documents the URL; `.env` is included with the public prediction URL only. Optional settings: `SONARA_API_TOKEN`, `SONARA_API_TIMEOUT`.
 
 ```bash
-SONARA_MODEL=models/dprnn_v2.pth uv run streamlit run app.py
+uv sync
+uv run streamlit run app.py
 ```
 
-The checkpoint must match the previous DPRNN-TasNet architecture. No weights are included. If your model is already in the default path, use `uv run streamlit run app.py`.
+The first transcription downloads the selected Whisper model. Transcript speaker labels and time stamps rely on separated audio preserving the original timeline. Language selection, speaker filtering and TXT/CSV/SRT/ZIP exports remain available.
 
-## Workflow
+## API contract
 
-Audio Studio: upload FLAC/WAV/OGG or record with the browser microphone, separate speakers, listen to all three tracks, export FLAC/WAV individually or ZIP all three. The original export preserves source sample rate and channels (PCM conversion may change bit depth); separated outputs are mono 8 kHz. Previews are limited to a selectable 60-second window to keep the browser responsive; processing and downloads are full length.
+POST multipart `file` to `SONARA_API_URL`. Expected response: a ZIP containing two readable WAV or FLAC speaker tracks. A matching speaker filename pattern is preferred if extra audio files are present. No fixed sample rate or gain is imposed by the client. The optional `X-Sonara-Uncertain` header is displayed when present. Cloud Run size/time limits still apply. Both tracks must match the original duration (within 0.25 seconds for frame/codec rounding). Shortened tracks are rejected with actual durations; the frontend does not pad missing speech or perform model chunking. Full-length playback can use more browser/server memory than the old previews, especially with very long WAV recordings. The live API contract has not been verified by this package's local tests.
 
-Transcript: use existing separated tracks, select language (or auto-detect) and click Transcribe. Faster-Whisper small multilingual model is the default. The first run downloads model weights. CPU int8 is used for portability; audio stays on the machine/server hosting Streamlit, not an external transcription API. Filter by speaker or combined conversation and download TXT/CSV/SRT or ZIP. SRT combined cues may overlap.
+## Tests
 
-## Limits and troubleshooting
+```bash
+uv run python -m unittest discover -s tests -v
+```
 
-- Streamlit upload limit is 2 GB (configurable). Upload/download widgets hold file bytes in RAM; large or simultaneous exports can require substantial memory. Temporary files and memory-mapped arrays keep inference bounded, but sufficient disk space is required. For very large files use a file-storage/download backend instead of Streamlit widgets.
-- DPRNN uses 30-second chunks and 5-second overlap, inherited from the previous release. Overlap matching is heuristic; speaker swaps can occur, especially during silence. Residual speech can lead to duplicate transcription.
-- Device selection is automatic CUDA/MPS/CPU, with CPU retry for supported accelerator errors. Override with SONARA_DEVICE if needed.
-- Recording is processed after stop, not live streaming. Microphone access requires browser permission and localhost or HTTPS.
-- Navigation preserves the current session, but browser reload/disconnect or server restart can lose it. Clear session removes the current data from session state; temporary files are managed by Python TemporaryDirectory objects, not a permanent project store.
-- Fonts load from Google Fonts if the browser allows it, with local fallback. Streamlit CSS selectors may change across versions.
+Tests use synthetic audio and simulated API/Whisper responses; no live model inference is required.

@@ -1,13 +1,8 @@
 """Sonara entry point. Run from the repository root with Streamlit."""
-import os
 from pathlib import Path
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
-MODEL_PATH = Path(os.environ.get("SONARA_MODEL", ROOT / "models/sonara_dprnn_best.pth")).expanduser()
-if not MODEL_PATH.is_absolute():
-    MODEL_PATH = ROOT / MODEL_PATH
-
 st.set_page_config(page_title="Sonara | Studio", layout="wide", initial_sidebar_state="expanded")
 st.markdown(f"<style>{(ROOT / 'assets/style.css').read_text()}</style>", unsafe_allow_html=True)
 
@@ -30,11 +25,11 @@ with st.sidebar:
         st.text(recording["name"])
         st.caption(duration_label(recording["duration"]) + (" · 2 speakers" if st.session_state.get("result") else " · Original"))
         st.button("Clear session", on_click=clear_session, use_container_width=True)
-    st.caption("Model file found" if MODEL_PATH.is_file() else "Model unavailable")
+    st.caption("Speaker separation · Cloud API")
     st.caption("Le Wagon · Tokyo")
 
 if page == "Audio Studio":
-    audio_studio(MODEL_PATH)
+    audio_studio()
 elif page == "Transcript":
     transcript()
 else:
