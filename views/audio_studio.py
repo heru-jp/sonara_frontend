@@ -2,45 +2,40 @@
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
-from audio_engine import SAMPLE_RATE, envelope, encode_audio, track_peak, shared_gain
+from api_client import predict_url, run_remote_separation
+from audio_engine import audio_duration, envelope, audio_mime
 from studio import (COLORS, NAMES, SLUGS, heading, duration_label, prepare_recording,
-                    run_separation, audio_export, audio_archive)
+                    audio_export, audio_archive)
 
 
-def plot_track(audio, index, peak):
-    t, low, high = envelope(audio, bins=1600)
+def plot_track(waveform, index, peak, duration):
+    t, low, high = waveform
     fig = go.Figure(go.Scatter(x=np.repeat(t, 3), y=np.column_stack([low, high, np.full(len(t), np.nan)]).ravel(),
                               mode="lines", line=dict(color=COLORS[index], width=1.1), hoverinfo="skip"))
     fig.update_layout(height=112, margin=dict(l=5, r=5, t=4, b=23),
                       paper_bgcolor="#1A1E2B", plot_bgcolor="#1A1E2B", font=dict(color="#94A3B8", size=10))
-    fig.update_xaxes(range=[0,len(audio)/SAMPLE_RATE], ticksuffix="s", showgrid=False)
+    fig.update_xaxes(range=[0,duration], ticksuffix="s", showgrid=False)
     fig.update_yaxes(range=[-peak,peak], showticklabels=False, showgrid=False, zerolinecolor="#33394B")
     return fig
 
 
 def show_tracks(recording, result):
-    tracks = [recording["audio"]] + (list(result["tracks"]) if result else [])
+    paths = [recording["source"]] + (result["paths"] if result else [])
     st.subheader("Audio tracks")
-    st.caption(f"{duration_label(recording['duration'])} · {len(tracks)} track(s)")
-    # Keep browser previews small; all exports still contain every sample.
-    seconds = min(60, len(tracks[0])/SAMPLE_RATE)
-    max_start = max(0, int(np.ceil(recording["duration"] - seconds)))
-    start = st.slider("Preview start (seconds)", 0, max_start, 0, key="preview_start") if max_start else 0
-    a = min(start*SAMPLE_RATE, len(tracks[0])-1)
-    b = min(a+60*SAMPLE_RATE, len(tracks[0]))
-    if max_start:
-        st.caption(f"Listening preview: {duration_label(a/SAMPLE_RATE)} – {duration_label(b/SAMPLE_RATE)}. Downloads contain the full recording.")
+    st.caption(f"{duration_label(recording['duration'])} · {len(paths)} track(s)")
     owner = result if result else recording
     if "figures" not in owner:
-        peak = max(.001, max(track_peak(t) for t in tracks)) * 1.05
-        owner["figures"] = [plot_track(t, i, peak) for i,t in enumerate(tracks)]
-    gain = result["gain"] if result else shared_gain(tracks[0])
-    for i, audio in enumerate(tracks):
+        waves = [envelope(path) for path in paths]
+        peak = max(.001, max(float(np.max(np.abs(np.concatenate((low, high))))) for _, low, high in waves)) * 1.05
+        owner["figures"] = [plot_track(wave, i, peak, audio_duration(paths[i])) for i, wave in enumerate(waves)]
+    for i, path in enumerate(paths):
         with st.container(border=True):
             st.markdown(f'<div class="sonara-track"><span class="sonara-dot" style="background:{COLORS[i]}"></span>{NAMES[i]}</div>', unsafe_allow_html=True)
             st.plotly_chart(owner["figures"][i], use_container_width=True, config={"displaylogo":False, "displayModeBar":False}, key=f"wave_{i}")
-            st.audio(encode_audio(audio[a:b], gain), format="audio/wav")
-    st.caption("Playback and waveforms use the 8 kHz mono model input. The full-conversation export retains the source sample rate and channels.")
+            st.caption(f"Duration: {duration_label(audio_duration(path))}")
+            # Pass the entire native file to the player. No 60-second slicing.
+            st.audio(str(path), format=audio_mime(path))
+    st.caption("Full-length playback and downloads use the original sample rates. Separated audio is returned by the cloud API.")
     if result and result["uncertain"]:
         st.warning(f"Speaker matching was uncertain at {result['uncertain']} chunk boundaries. Voices may switch tracks.")
 
@@ -72,7 +67,7 @@ def PathName(recording):
     return Path(recording["name"]).stem
 
 
-def render(model_path):
+def render():
     heading("Audio studio", "Upload or record a conversation to separate its speakers.")
     revision = st.session_state.get("input_revision", 0)
     with st.container(border=True):
@@ -93,17 +88,17 @@ def render(model_path):
         recording = st.session_state.get("recording")
         if recording:
             st.caption(f"Selected: {recording['name']} · {duration_label(recording['duration'])}")
-        if not model_path.is_file():
-            st.warning("Model unavailable. Add your trained checkpoint to models/sonara_dprnn_best.pth or set SONARA_MODEL.")
-        run = st.button("Separate speakers", type="primary", disabled=not recording or not model_path.is_file(), use_container_width=True)
+        if not predict_url():
+            st.warning("Set SONARA_API_URL to your deployed /predict endpoint.")
+        run = st.button("Separate speakers", type="primary", disabled=not recording or not predict_url(), use_container_width=True)
     if not recording:
         return
     if run:
         st.session_state.pop("result", None)
         st.session_state.pop("transcript_result", None)
-        progress = st.progress(0.0, text="Loading model…")
+        progress = st.progress(0.0, text="Preparing cloud separation…")
         try:
-            st.session_state.result = run_separation(recording, model_path, progress)
+            st.session_state.result = run_remote_separation(recording, progress)
         except Exception as exc:
             st.error(f"Separation failed: {exc}")
         finally:

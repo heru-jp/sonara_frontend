@@ -14,30 +14,22 @@ from types import SimpleNamespace
 
 
 class CoreTests(unittest.TestCase):
-    def test_long_audio_and_swapped_chunks(self):
+    def test_long_audio_and_export(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             sr = 16000
             t = np.arange(sr*65)/sr
             original = np.stack([.2*np.sin(2*np.pi*211*t), .1*np.sin(2*np.pi*317*t)],axis=1)
             sf.write(root/'input.wav',original,sr)
-            audio, duration, rate = ae.read_audio(root/'input.wav',root/'input.npy')
-            self.assertEqual((len(audio),duration,rate),(65*8000,65,16000))
-            a = np.sin(2*np.pi*211*np.arange(len(audio))/8000).astype('float32')*.1
-            b = np.sin(2*np.pi*317*np.arange(len(audio))/8000).astype('float32')*.1
-            count = 0
-            def fake(chunk,*args):
-                nonlocal count
-                start=count*25*8000
-                out=np.stack([a[start:start+len(chunk)],b[start:start+len(chunk)]])
-                count += 1
-                return out if count%2 else out[::-1]
-            with patch.object(ae,'predict_chunk',fake):
-                tracks, uncertain=ae.separate(audio,None,None,'cpu',root/'tracks.npy')
-            np.testing.assert_allclose(tracks,np.stack([a,b]),atol=1e-6)
-            self.assertEqual(uncertain,0)
-            ae.export_flac(tracks[0],root/'speaker.flac')
-            self.assertEqual(sf.info(root/'speaker.flac').frames,65*8000)
+            self.assertEqual(ae.audio_duration(root/'input.wav'), 65)
+            times, low, high = ae.envelope(root/'input.wav')
+            self.assertEqual(len(times), 1600)
+            self.assertTrue(np.all(low <= high))
+            self.assertEqual(ae.audio_mime(root/'input.wav'), 'audio/wav')
+            self.assertEqual(ae.audio_mime(root/'output.flac'), 'audio/flac')
+            ae.convert_audio(root/'input.wav',root/'output.flac','FLAC')
+            output = sf.info(root/'output.flac')
+            self.assertEqual((output.frames, output.samplerate, output.channels), (65*sr, sr, 2))
 
     def test_transcript_merging_and_exports(self):
         class FakeWhisper:

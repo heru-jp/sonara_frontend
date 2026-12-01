@@ -4,3 +4,6 @@ __pycache__/
 models/*.pth
 models/*.pt
 models/*.ckpt
+
+.DS_Store
+.env
